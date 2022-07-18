@@ -4,4 +4,6 @@ class ConfigModule < ApplicationRecord
     validates :tenant, presence: true
     validates :country, presence: true
     validates :value, presence: true
+    validates :schema, presence: true
+    validates :region, presence: true
 end

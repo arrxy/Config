@@ -9,6 +9,15 @@ class Config::V1::ConfController < ApplicationController
         render json: config_data, status: 200
     end
 
+    def getAllActiveConfigs
+        config_data = ConfigModule.where(is_active: true).limit(@size)
+        render json: config_data, status: 200
+    end
+    def getAllRegionsByCountry
+        country = params[:country]
+        config_data = getAllRegionsByCountryInternal(country)
+        render json: config_data, status: 200
+    end
     def getConfigById
         id = params[:id]
         config_data = []
@@ -55,6 +64,10 @@ class Config::V1::ConfController < ApplicationController
         render json: config_data, status: 200
     end
 
+    def getAllCountries
+        config_data = ConfigModule.distinct.pluck(:country)
+        render json: config_data, status: 200
+    end
     #POST
 
     def saveConfigValue
@@ -72,6 +85,15 @@ class Config::V1::ConfController < ApplicationController
         end
     end
 
+    #POST
+    def update
+        config_data = ConfigModule.find(params[:id])
+        if config_data.update(config_params)
+            render json: config_data, status: :created
+        else
+            render json: config_data.errors.full_messages, status: :unprocessable_entity
+        end
+    end
     #DESTROY
 
     def destroy
@@ -104,6 +126,9 @@ class Config::V1::ConfController < ApplicationController
       return (presence_check.size == 0)
     end
 
+    def getAllRegionsByCountryInternal(country)
+        return ConfigModule.where(country: country).distinct.pluck(:region)
+    end
     def getConfByIdInternal(id)
         return ConfigModule.where(id: id)
     end
