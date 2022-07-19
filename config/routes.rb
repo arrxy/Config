@@ -10,7 +10,6 @@ Rails.application.routes.draw do
       get 'getAllConfigsBySchemaCountry/:schema/:country'       => 'conf#getAllConfigsBySchemaCountry'
       get 'getConfigByName/:name'                               => 'conf#getConfigByName'
       get 'getConfigByNameSchemaCountry/:name/:schema/:country' => 'conf#getConfigByNameSchemaCountry'
-      get 'getAllRegionsByCountry/:country'                     => 'conf#getAllRegionsByCountry'
       get 'getAllActiveConfigs'                                 => 'conf#getAllActiveConfigs'
       get 'getAllCountries'                                     => 'conf#getAllCountries'
       #POST REQUESTS
