@@ -1,7 +1,7 @@
 class Config::V1::ConfController < ApplicationController
     def getAllConfigs
         config_data = ConfigModule.all
-        render json: config_data
+        render json: config_data, status: 200
     end
 
     def getAllPublicConfigs
