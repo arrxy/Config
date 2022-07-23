@@ -6,12 +6,12 @@ Rails.application.routes.draw do
       get 'getAllPublicConfigs'                                 => 'conf#getAllPublicConfigs'
       get 'getConfigById/:id'                                   => 'conf#getConfigById'
       get 'getAllSchemas'                                       => 'conf#getAllSchemas'
-      get 'getSharingConfigBySchema/:schema'                    => 'conf#getSharingConfigBySchema'
+      get 'getAllConfigsBySchema'                               => 'conf#getAllConfigsBySchema'
       get 'getAllConfigsBySchemaCountry/:schema/:country'       => 'conf#getAllConfigsBySchemaCountry'
       get 'getConfigByName/:name'                               => 'conf#getConfigByName'
       get 'getConfigByNameSchemaCountry/:name/:schema/:country' => 'conf#getConfigByNameSchemaCountry'
-      get 'getAllActiveConfigs'                                 => 'conf#getAllActiveConfigs'
       get 'getAllCountries'                                     => 'conf#getAllCountries'
+      get 'getAllConfigsByTenant'                               => 'conf#getAllConfigsByTenant'
       #POST REQUESTS
       post 'saveConfigValue'                                    => 'conf#saveConfigValue'
       

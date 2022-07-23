@@ -1,8 +1,8 @@
 class Config::V1::ConfController < ApplicationController
     
     def getAllConfigs
-        config_data = Rails.cache.fetch("getAllConfigs", expires_in: @@expiry.seconds) do
-            ConfigModule.all
+        config_data = Rails.cache.fetch("getAllConfigsActive", expires_in: @@expiry.seconds) do
+            ConfigModule.where(is_active: true).limit(@size)
         end
         
         render json: config_data, status: 200
@@ -15,12 +15,6 @@ class Config::V1::ConfController < ApplicationController
         render json: config_data, status: 200
     end
 
-    def getAllActiveConfigs
-        config_data = Rails.cache.fetch("getAllActiveConfigs", expires_in: @@expiry.seconds) do
-            ConfigModule.where(is_active: true).limit(@size)
-        end
-        render json: config_data, status: 200
-    end
     
     def getConfigById
         id = params[:id]
@@ -32,14 +26,22 @@ class Config::V1::ConfController < ApplicationController
     end
 
     def getAllSchemas
-        config_data = ConfigModule.distinct.pluck(:schema)
+        config_data = Rails.cache.fetch("getAllSchemas", expires_in: @@expiry.seconds) do
+            ConfigModule.distinct.pluck(:schema)
+        end
         render json: config_data, status: 200
     end
 
-    def getSharingConfigBySchema
-        schema = params[:schema]
-        if schema != nil
-          config_data = getSharingConfigBySchemaInternal(schema)
+    def getAllConfigsBySchema
+        schema = params[:schema]||'default'
+        config_data = getAllConfigsBySchemaInternal(schema)
+        render json: config_data, status: 200
+    end
+
+    def getAllConfigsByTenant
+        tenant = params[:tenant]||'global'
+        config_data = Rails.cache.fetch("getAllConfigsByTenant/tenant=>#{tenant}", expires_in: @@expiry.seconds) do
+            ConfigModule.where(tenant: tenant).limit(@size)
         end
         render json: config_data, status: 200
     end
@@ -119,7 +121,8 @@ class Config::V1::ConfController < ApplicationController
 
     private
     @size = ConfigModule.count
-    @@expiry = 60*60*60*60
+    #set expiry time of caching keys in seconds
+    @@expiry = 20
     def clearCache
         Rails.cache.clear
     end
@@ -150,7 +153,7 @@ class Config::V1::ConfController < ApplicationController
         return config_data
     end
 
-    def getSharingConfigBySchemaInternal(schema)
+    def getAllConfigsBySchemaInternal(schema)
         config_data = Rails.cache.fetch("ConfigBySchema/schema=>#{schema}", expires_in: @@expiry.minutes) do
             ConfigModule.where(schema: schema).limit(@size)
         end
