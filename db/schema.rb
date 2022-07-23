@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2022_07_15_084048) do
+ActiveRecord::Schema[7.0].define(version: 2022_07_20_035149) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -18,8 +18,8 @@ ActiveRecord::Schema[7.0].define(version: 2022_07_15_084048) do
     t.string "name"
     t.string "schema", default: "default"
     t.string "env"
-    t.string "tenant"
-    t.string "country"
+    t.string "tenant", default: "global"
+    t.string "country", default: "default"
     t.string "region", default: "default"
     t.text "value"
     t.boolean "is_public", default: false

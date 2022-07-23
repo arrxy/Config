@@ -1,23 +1,21 @@
 class Config::V1::ConfController < ApplicationController
+    
     def getAllConfigs
-        config_data = ConfigModule.all
-        render json: config_data
+        config_data = Rails.cache.fetch("getAllConfigsActive", expires_in: @@expiry.seconds) do
+            ConfigModule.where(is_active: true).limit(@size)
+        end
+        
+        render json: config_data, status: 200
     end
 
     def getAllPublicConfigs
-        config_data = ConfigModule.where(is_public: true).limit(@size)
+        config_data = Rails.cache.fetch("getAllPublicConfigs", expires_in: @@expiry.seconds) do
+            ConfigModule.where(is_public: true).limit(@size)
+        end
         render json: config_data, status: 200
     end
 
-    def getAllActiveConfigs
-        config_data = ConfigModule.where(is_active: true).limit(@size)
-        render json: config_data, status: 200
-    end
-    def getAllRegionsByCountry
-        country = params[:country]
-        config_data = getAllRegionsByCountryInternal(country)
-        render json: config_data, status: 200
-    end
+    
     def getConfigById
         id = params[:id]
         config_data = []
@@ -28,14 +26,22 @@ class Config::V1::ConfController < ApplicationController
     end
 
     def getAllSchemas
-        config_data = ConfigModule.distinct.pluck(:schema)
+        config_data = Rails.cache.fetch("getAllSchemas", expires_in: @@expiry.seconds) do
+            ConfigModule.distinct.pluck(:schema)
+        end
         render json: config_data, status: 200
     end
 
-    def getSharingConfigBySchema
-        schema = params[:schema]
-        if schema != nil
-          config_data = getSharingConfigBySchemaInternal(schema)
+    def getAllConfigsBySchema
+        schema = params[:schema]||'default'
+        config_data = getAllConfigsBySchemaInternal(schema)
+        render json: config_data, status: 200
+    end
+
+    def getAllConfigsByTenant
+        tenant = params[:tenant]||'global'
+        config_data = Rails.cache.fetch("getAllConfigsByTenant/tenant=>#{tenant}", expires_in: @@expiry.seconds) do
+            ConfigModule.where(tenant: tenant).limit(@size)
         end
         render json: config_data, status: 200
     end
@@ -65,7 +71,10 @@ class Config::V1::ConfController < ApplicationController
     end
 
     def getAllCountries
-        config_data = ConfigModule.distinct.pluck(:country)
+        
+        config_data = Rails.cache.fetch("getAllCountries", expires_in: @@expiry.seconds) do
+            ConfigModule.distinct.pluck(:country)
+        end
         render json: config_data, status: 200
     end
     #POST
@@ -75,6 +84,7 @@ class Config::V1::ConfController < ApplicationController
         unique = checkUniquenessInternal(config_data)
         if unique
             if config_data.save
+                clearCache()
                 @size = ConfigModule.count
                 render json: config_data, status: :created
             else
@@ -85,10 +95,11 @@ class Config::V1::ConfController < ApplicationController
         end
     end
 
-    #POST
+    #PATCH
     def update
         config_data = ConfigModule.find(params[:id])
         if config_data.update(config_params)
+            clearCache()
             render json: config_data, status: :created
         else
             render json: config_data.errors.full_messages, status: :unprocessable_entity
@@ -98,18 +109,23 @@ class Config::V1::ConfController < ApplicationController
 
     def destroy
         if ConfigModule.exists?(params[:id])
-        config_data = ConfigModule.find(params[:id])
-        config_data.destroy
-        @size = ConfigModule.count
-        render json: {"message":"deleted"}, status: 200
+            clearCache()
+            config_data = ConfigModule.find(params[:id])
+            config_data.destroy
+            @size = ConfigModule.count
+            render json: {"message":"deleted"}, status: 200
         else
-        render json: {"message":"Record not found"}, status: 400
+            render json: {"message":"Record not found"}, status: 400
         end
     end
 
     private
     @size = ConfigModule.count
-
+    #set expiry time of caching keys in seconds
+    @@expiry = 20
+    def clearCache
+        Rails.cache.clear
+    end
     def config_params
         params.require(:conf).permit(:name, :schema, :is_public, :region, :value, :notes, :env, :is_active, :tenant, :country)
     end
@@ -122,29 +138,45 @@ class Config::V1::ConfController < ApplicationController
       tenant  = config_data.tenant
       country = config_data.country
       env     = config_data.env
-      presence_check = ConfigModule.where(name: name, schema: schema, country: country, region: region, tenant: tenant, env: env)
+      presence_check = Rails.cache.fetch("checkUnique/name=>#{name}/schema=>#{schema}/region=>#{region}/tenant=>#{tenant}/country=>#{country}/env=>#{env}", expires_in: @@expiry.seconds) do
+        ConfigModule.where(name: name, schema: schema, country: country, region: region, tenant: tenant, env: env)
+      end
+      
       return (presence_check.size == 0)
     end
 
-    def getAllRegionsByCountryInternal(country)
-        return ConfigModule.where(country: country).distinct.pluck(:region)
-    end
+    
     def getConfByIdInternal(id)
-        return ConfigModule.where(id: id)
+        config_data = Rails.cache.fetch("ConfigById/id=>#{id}", expires_in: @@expiry.minutes) do
+            ConfigModule.where(id: id)
+        end
+        return config_data
     end
 
-    def getSharingConfigBySchemaInternal(schema)
-        return ConfigModule.where(schema: schema).limit(@size)
+    def getAllConfigsBySchemaInternal(schema)
+        config_data = Rails.cache.fetch("ConfigBySchema/schema=>#{schema}", expires_in: @@expiry.minutes) do
+            ConfigModule.where(schema: schema).limit(@size)
+        end
+        return config_data
     end
 
     def getAllConfigsBySchemaCountryInternal(schema, country)
-        return ConfigModule.where(schema: schema, country: country).limit(@size)
+        config_data = Rails.cache.fetch("ConfigBySchemaCountry/schema=>#{schema}/country=>#{country}", expires_in: @@expiry.minutes) do
+            ConfigModule.where(schema: schema, country: country).limit(@size)
+        end
+        return config_data
     end
 
     def getConfigByNameInternal(name)
-        return ConfigModule.where(name: name).limit(@size)
+        config_data = Rails.cache.fetch("ConfigByName/name=>#{name}", expires_in: @@expiry.minutes) do
+            ConfigModule.where(name: name).limit(@size)
+        end
+        return config_data
     end
     def getConfigByNameSchemaCountryInternal(name, schema, country)
-        return ConfigModule.where(name: name, schema: schema, country: country).limit(@size)
+        config_data = Rails.cache.fetch("ConfigByNameSchemaCountry/name=>#{name}/schema=>#{schema}/country=>#{country}", expires_in: @@expiry.minutes) do
+            ConfigModule.where(name: name, schema: schema, country: country).limit(@size)
+        end
+        return config_data
     end
 end
